@@ -1,0 +1,16 @@
+[project]
+name = "agent-threat-model"
+version = "0.1.0"
+description = "Machine-readable threat model for LLM agents: surfaces, STRIDE-mapped threats, controls with testable evidence, generated markdown."
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.3"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["."]
