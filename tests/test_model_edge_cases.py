@@ -1,4 +1,4 @@
-"""Edge case tests for model validation and empty catalogs."""
+"""Edge case tests for the real threat model API."""
 
 import pytest
 
@@ -13,70 +13,52 @@ def make_threat(**changes):
         "stride": "tampering",
         "severity": "high",
         "description": "A tool argument is changed before use.",
+        "example": "A test shows the changed argument.",
         "controls": ("C99",),
-        "evidence": "A test shows the changed argument.",
+        "residual_risk": "A determined attacker may still find another path.",
     }
     values.update(changes)
     return Threat(**values)
 
 
-def test_empty_model_reports_zero_counts_and_no_gaps():
-    model = ThreatModel(threats=(), controls=())
-
-    model.validate()
-    assert model.by_severity() == {
-        "low": 0,
-        "medium": 0,
-        "high": 0,
-        "critical": 0,
+def make_control(**changes):
+    values = {
+        "id": "C99",
+        "title": "Example control",
+        "kind": "preventive",
+        "description": "Reject changed arguments.",
+        "evidence": "A regression test covers the rejection.",
     }
-    assert model.uncovered() == ()
-    assert model.unknown_control_refs() == ()
+    values.update(changes)
+    return Control(**values)
 
 
-def test_unknown_control_refs_are_sorted_and_deduplicated():
-    threat = make_threat(controls=("C9", "C7", "C9", "C1"))
+def test_empty_model_reports_no_coverage():
+    model = ThreatModel(name="Empty", scope="Nothing", assets=(), threats=(), controls=())
+    assert model.coverage() == {}
+    assert model.uncovered_controls() == []
+    assert model.unknown_control_refs() == []
+
+
+def test_model_reports_unknown_and_uncovered_controls():
     model = ThreatModel(
-        threats=(threat,),
-        controls=(Control(id="C1", name="Known control"),),
+        name="Example",
+        scope="Tools",
+        assets=("tool arguments",),
+        threats=[make_threat()],
+        controls=[make_control(id="C100")],
     )
+    assert model.unknown_control_refs() == ["C99"]
+    assert [control.id for control in model.uncovered_controls()] == ["C100"]
+    assert model.coverage() == {"tool_call": 1}
 
-    assert model.unknown_control_refs() == ("C7", "C9")
+
+@pytest.mark.parametrize("field", ["surface", "stride", "severity"])
+def test_threat_rejects_unknown_taxonomy_values(field):
     with pytest.raises(ValueError):
-        model.validate()
+        make_threat(**{field: "unknown"})
 
 
-def test_uncovered_preserves_catalog_order():
-    first = make_threat(id="T91", controls=())
-    covered = make_threat(id="T92", controls=("C1",))
-    last = make_threat(id="T93", controls=())
-    model = ThreatModel(
-        threats=(first, covered, last),
-        controls=(Control(id="C1", name="Known control"),),
-    )
-
-    assert model.uncovered() == (first, last)
-
-
-@pytest.mark.parametrize(
-    "field",
-    ["id", "title", "surface", "description", "evidence"],
-)
-def test_threat_rejects_whitespace_only_text(field):
+def test_control_rejects_unknown_kind():
     with pytest.raises(ValueError):
-        make_threat(**{field: "   "})
-
-
-@pytest.mark.parametrize("field", ["id", "name"])
-def test_control_rejects_whitespace_only_text(field):
-    values = {"id": "C99", "name": "Example control"}
-    values[field] = "   "
-
-    with pytest.raises(ValueError):
-        Control(**values)
-
-
-def test_control_evidence_may_be_left_empty():
-    control = Control(id="C99", name="Example control")
-
-    assert control.evidence == ""
+        make_control(kind="unknown")
