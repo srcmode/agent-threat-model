@@ -8,7 +8,7 @@ from model.core import Control, Threat, ThreatModel
 def make_threat(**changes):
     values = {
         "id": "T99",
-        "title": "Example threat",
+        "name": "Example threat",
         "surface": "tool_call",
         "stride": "tampering",
         "severity": "high",
@@ -24,7 +24,7 @@ def make_threat(**changes):
 def make_control(**changes):
     values = {
         "id": "C99",
-        "title": "Example control",
+        "name": "Example control",
         "kind": "preventive",
         "description": "Reject changed arguments.",
         "evidence": "A regression test covers the rejection.",
